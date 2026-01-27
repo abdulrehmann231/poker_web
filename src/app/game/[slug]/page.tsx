@@ -97,10 +97,10 @@ export default function GameRoom({ params }: { params: Promise<{ slug: string }>
     const deck = PokerGame.shuffleDeck(PokerGame.createDeck());
     
     // 2. Deal Cards (2 per player)
-    // We start from Player 0 (Host) or randomize button. 
-    // For MVP: Player 1 (index 0) is Dealer Button.
-    
     const updates = players.map(p => {
+        // Only deal to active/sitting_in players? For now deal to everyone except sitting out.
+        if (p.status === 'sitting_out') return { id: p.id, hand: [], status: 'sitting_out' };
+
         const hand = [deck.pop()!, deck.pop()!];
         return {
             id: p.id,
@@ -111,15 +111,20 @@ export default function GameRoom({ params }: { params: Promise<{ slug: string }>
 
     // 3. Update Players Hands in DB
     await Promise.all(updates.map(u => 
-        supabase.from('players').update({ hand: u.hand, status: 'active' }).eq('id', u.id)
+        supabase.from('players').update({ hand: u.hand, status: u.status }).eq('id', u.id)
     ));
 
     // 4. Initial Blinds & State
-    // Dealer is Index 0. SB is Index 1. BB is Index 2.
-    // If only 2 players (Heads Up): Dealer is SB. Other is BB.
+    // Rotate Dealer: If gameState exists, find current dealer and move next.
+    let dealerIndex = 0;
+    if (gameState && gameState.dealer_id) {
+         const currentDealerIndex = players.findIndex(p => p.id === gameState.dealer_id);
+         if (currentDealerIndex !== -1) {
+             dealerIndex = (currentDealerIndex + 1) % players.length;
+         }
+    }
     
     const playerCount = players.length;
-    let dealerIndex = 0;
     let sbIndex = (dealerIndex + 1) % playerCount;
     let bbIndex = (dealerIndex + 2) % playerCount;
     let firstActionIndex = (dealerIndex + 3) % playerCount;
@@ -128,30 +133,48 @@ export default function GameRoom({ params }: { params: Promise<{ slug: string }>
         // Heads up special rules: Dealer is SB.
         sbIndex = dealerIndex;
         bbIndex = (dealerIndex + 1) % playerCount;
-        firstActionIndex = dealerIndex; // Dealer acts first pre-flop in heads up? Actually usually SB acts first pre-flop (which is Dealer).
+        firstActionIndex = dealerIndex; 
     }
 
     const sbAmount = 10;
     const bbAmount = 20;
 
-    // Deduct Blinds from Chips (TODO: Check if they have enough)
+    // Deduct Blinds (Update their round bet and total chips)
+    // NOTE: This logic needs to be atomic ideally, but we do it simply here.
+    const sbPlayer = players[sbIndex];
+    const bbPlayer = players[bbIndex];
+
+    await supabase.from('players').update({ 
+        chips: sbPlayer.chips - sbAmount, 
+        current_round_bet: sbAmount 
+    }).eq('id', sbPlayer.id);
+
+    await supabase.from('players').update({ 
+        chips: bbPlayer.chips - bbAmount, 
+        current_round_bet: bbAmount 
+    }).eq('id', bbPlayer.id);
+
+
     // Update Pot
     const initialState = {
         room_id: roomId,
         deck: deck,
         community_cards: [],
         pot: sbAmount + bbAmount,
+        current_turn_bet: bbAmount, // The amount to call is the BB
         current_player_id: players[firstActionIndex].id,
         dealer_id: players[dealerIndex].id,
         small_blind: sbAmount,
         big_blind: bbAmount,
         round_stage: 'pre_flop',
-        updated_at: new Date().toISOString()
+        updated_at: new Date().toISOString(),
+        last_action: 'New Hand Dealt'
     };
 
     const { error } = await supabase.from('game_states').upsert(initialState);
     if (error) console.error('Start Game Error', error);
   };
+
 
   const handleAction = async (action: 'fold' | 'check' | 'call' | 'raise', amount?: number) => {
       if (!playerId || !roomId) return;
@@ -207,6 +230,20 @@ export default function GameRoom({ params }: { params: Promise<{ slug: string }>
                     <p className="text-gray-400">Waiting for host to start...</p>
                  )}
              </div>
+          )}
+
+          {gameState && gameState.round_stage === 'showdown' && (
+              <div className="absolute top-20 z-10 flex flex-col items-center animate-fade-in bg-black/80 p-4 rounded-xl border border-[var(--accent-gold)]">
+                  <h3 className="text-[var(--accent-gold)] font-bold text-xl mb-2">Hand Over</h3>
+                  <div className="text-white mb-4 text-center max-w-xs">{gameState.last_action}</div>
+                  {isHost ? (
+                      <button onClick={handleStartGame} className="px-6 py-3 bg-[var(--accent-gold)] text-black font-bold rounded-lg shadow-lg hover:scale-105 transition-transform">
+                          Deal Next Hand ➡️
+                      </button>
+                  ) : (
+                      <p className="text-gray-400 text-sm">Waiting for host...</p>
+                  )}
+              </div>
           )}
 
           {/* TABLE VISUALS (Placeholder) */}
