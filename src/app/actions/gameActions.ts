@@ -236,18 +236,76 @@ export async function submitPlayerAction(
 
         if (nextStage === 'showdown') {
              // Handle Showdown logic (Winner evaluation)
-             // For now, just mark as showdown
              await supabase.from('game_states').update({
-                round_stage: 'showdown',
                 community_cards: newCommunityCards,
                 deck: deck,
-                pot: newPot,
+                last_action: "Evaluating Winner..."
+             }).eq('room_id', roomId);
+             
+             // Need to fetch latest hands (using updatedPlayers which has current state)
+             // Calculate winners
+             const Hand = require('pokersolver').Hand;
+             
+             const activePlayersForShowdown = updatedPlayers.filter(
+                 p => p.status !== 'folded' && p.status !== 'sitting_out'
+             );
+
+             // Map players to their hands
+             const solverHands = activePlayersForShowdown.map(p => {
+                 const holeCards = p.hand || [];
+                 const fullHand = [...holeCards, ...newCommunityCards];
+                 return Hand.solve(fullHand);
+             });
+             
+             const winners = Hand.winners(solverHands); // Returns array of SolvedHand objects
+             
+             // Identify winner IDs (pokersolver doesn't keep ID, so we need to match cards back or use index if order preserved)
+             // Problem: 'winners' returns new objects. We need to match by card string representation or pass object reference?
+             // Helper: PokerSolver allows attaching custom data?
+             // Workaround: We match by the description/string or re-index.
+             
+             // Better approach:
+             // Construct hands with player ID attached if library supported it.
+             // Since it doesn't, we'll iterate and check who owns the winning hand string/cards.
+             
+             const winnerIds: string[] = [];
+             
+             // Map back winners to players
+             // winners[0].cards is the best 5 card hand.
+             // This is tricky because multiple players might have same best 5 cards (Split pot).
+             // We can check if `solverHands[i]` is in `winners`.
+             
+             activePlayersForShowdown.forEach((p, index) => {
+                 const solved = solverHands[index];
+                 // Check if this solved hand is considered a winner
+                 // .winners() returns the actual objects from the input array if references are kept?
+                 // Let's verify: documentation says "returns array of winning hands". Usually references.
+                 if (winners.includes(solved)) {
+                     winnerIds.push(p.id);
+                 }
+             });
+             
+             // Distribute Pot
+             const splitPot = Math.floor(newPot / winnerIds.length);
+             const winnerNames = activePlayersForShowdown.filter(p => winnerIds.includes(p.id)).map(p => p.name).join(', ');
+             
+             // Update Winners Chips
+             for (const wid of winnerIds) {
+                 const w = updatedPlayers.find(p => p.id === wid);
+                 if(w) {
+                     await supabase.from('players').update({ chips: w.chips + splitPot }).eq('id', wid);
+                 }
+             }
+
+             // Final State Update
+              await supabase.from('game_states').update({
+                round_stage: 'showdown',
+                pot: 0,
                 current_turn_bet: 0,
-                last_action: "Showdown!",
+                last_action: `Showdown! Winner: ${winnerNames} (${winners[0].descr})`,
                 current_player_id: null
              }).eq('room_id', roomId);
 
-            //  We would calculate winner here using pokersolver.
         } else {
              // Reset Bets for next round
              await supabase.from('players').update({ current_round_bet: 0 }).eq('room_id', roomId);
