@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { Database } from '@/types/supabase';
 import { PokerGame } from '@/lib/poker';
+import Card from '@/components/game/Card';
 
 type Player = Database['public']['Tables']['players']['Row'];
 type GameState = Database['public']['Tables']['game_states']['Row'];
@@ -203,9 +204,14 @@ export default function GameRoom({ params }: { params: Promise<{ slug: string }>
                  
                  {/* Community Cards */}
                  <div className="flex gap-2">
-                    {[1,2,3,4,5].map(i => (
-                        <div key={i} className="w-10 h-14 bg-gray-800 rounded border border-gray-600 flex items-center justify-center text-xs text-gray-400">
-                           ?
+                    {/* Placeholder Community Cards for now */}
+                    {(gameState.community_cards as string[] || []).map((card, i) => (
+                        <Card key={i} card={card} />
+                    ))}
+                    {/* Fill remaining spots if < 5 */}
+                    {Array.from({ length: 5 - ((gameState.community_cards as string[])?.length || 0) }).map((_, i) => (
+                        <div key={`empty-${i}`} className="w-12 h-16 bg-white/10 rounded border border-white/20 flex items-center justify-center text-xs text-white/30">
+                           
                         </div>
                     ))}
                  </div>
