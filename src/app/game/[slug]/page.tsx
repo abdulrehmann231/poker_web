@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState, use } from 'react';
+import { useEffect, useState, use, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { Database } from '@/types/supabase';
 import { PokerGame } from '@/lib/poker';
 import Card from '@/components/game/Card';
+import { soundManager } from '@/lib/sounds';
 
 type Player = Database['public']['Tables']['players']['Row'];
 type GameState = Database['public']['Tables']['game_states']['Row'];
@@ -20,6 +21,9 @@ export default function GameRoom({ params }: { params: Promise<{ slug: string }>
   const [players, setPlayers] = useState<Player[]>([]);
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [loading, setLoading] = useState(true);
+
+  // Ref to track previous state for sound triggers
+  const prevGameState = useRef<GameState | null>(null);
 
   // Load Initial Data
   useEffect(() => {
@@ -56,13 +60,48 @@ export default function GameRoom({ params }: { params: Promise<{ slug: string }>
         .eq('room_id', room.id)
         .single();
       
-      if (state) setGameState(state);
+      if (state) {
+          setGameState(state);
+          prevGameState.current = state;
+      }
       
       setLoading(false);
     };
 
     fetchData();
   }, [slug, router]);
+
+  // Sound Effect Logic
+  useEffect(() => {
+      if (!gameState || !prevGameState.current) return;
+      
+      const prev = prevGameState.current;
+      const curr = gameState;
+
+      // 1. Play "Your Turn" sound
+      if (prev.current_player_id !== curr.current_player_id && curr.current_player_id === playerId) {
+          soundManager.playYourTurn();
+      }
+
+      // 2. Play "Chips" sound (Pot increase)
+      if (curr.pot > prev.pot) {
+          soundManager.playChips();
+      }
+
+      // 3. Play "Card Deal" (Community cards increase)
+      const prevCards = (prev.community_cards as string[])?.length || 0;
+      const currCards = (curr.community_cards as string[])?.length || 0;
+      if (currCards > prevCards) {
+          soundManager.playCardDeal();
+      }
+      
+      // 4. Play "Win" sound (Showdown)
+      if (prev.round_stage !== 'showdown' && curr.round_stage === 'showdown') {
+          soundManager.playWin();
+      }
+
+      prevGameState.current = curr;
+  }, [gameState, playerId]);
 
   // Realtime Subscription
   useEffect(() => {
@@ -182,6 +221,12 @@ export default function GameRoom({ params }: { params: Promise<{ slug: string }>
           // Import dynamically or use a server action bridge if needed? 
           // Server Actions can be imported directly in client components in Next 14.
           const { submitPlayerAction } = await import('@/app/actions/gameActions');
+          
+          // Optimistic Sound Feedback
+          if (action === 'fold') soundManager.playFold();
+          else if (action === 'check') soundManager.playCheck();
+          else soundManager.playChips();
+
           await submitPlayerAction(roomId, playerId, action, amount || 0);
       } catch (e: any) {
           alert(e.message);
@@ -255,7 +300,7 @@ export default function GameRoom({ params }: { params: Promise<{ slug: string }>
                  <div className="flex gap-2">
                     {/* Placeholder Community Cards for now */}
                     {(gameState.community_cards as string[] || []).map((card, i) => (
-                        <Card key={i} card={card} />
+                        <Card key={`${card}-${i}`} card={card} index={i} />
                     ))}
                     {/* Fill remaining spots if < 5 */}
                     {Array.from({ length: 5 - ((gameState.community_cards as string[])?.length || 0) }).map((_, i) => (
