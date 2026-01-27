@@ -153,6 +153,18 @@ export default function GameRoom({ params }: { params: Promise<{ slug: string }>
     if (error) console.error('Start Game Error', error);
   };
 
+  const handleAction = async (action: 'fold' | 'check' | 'call' | 'raise', amount?: number) => {
+      if (!playerId || !roomId) return;
+      try {
+          // Import dynamically or use a server action bridge if needed? 
+          // Server Actions can be imported directly in client components in Next 14.
+          const { submitPlayerAction } = await import('@/app/actions/gameActions');
+          await submitPlayerAction(roomId, playerId, action, amount || 0);
+      } catch (e: any) {
+          alert(e.message);
+      }
+  };
+
   if (loading) return <div className="h-screen flex items-center justify-center text-[var(--accent-gold)]">Loading Table...</div>;
 
   const me = players.find(p => p.id === playerId);
@@ -229,10 +241,13 @@ export default function GameRoom({ params }: { params: Promise<{ slug: string }>
             
             {gameState ? (
                 <div className="flex gap-2">
-                    <button className="px-4 py-2 bg-gray-700 rounded text-white font-bold">Fold</button>
-                    <button className="px-4 py-2 bg-gray-700 rounded text-white font-bold">Check</button>
-                    <button className="px-4 py-2 bg-[var(--accent-green)] rounded text-black font-bold">Call</button>
-                    <button className="px-4 py-2 bg-[var(--accent-gold)] rounded text-black font-bold">Raise</button>
+                    <button onClick={() => handleAction('fold')} className="px-4 py-2 bg-gray-700 rounded text-white font-bold">Fold</button>
+                    <button onClick={() => handleAction('check')} className="px-4 py-2 bg-gray-700 rounded text-white font-bold">Check</button>
+                    <button onClick={() => handleAction('call')} className="px-4 py-2 bg-[var(--accent-green)] rounded text-black font-bold">Call</button>
+                    <button onClick={() => {
+                        const amount = parseInt(prompt("Raise to total bet of:", String((gameState.current_turn_bet || 0) + 20)) || "0");
+                        if(amount > 0) handleAction('raise', amount);
+                    }} className="px-4 py-2 bg-[var(--accent-gold)] rounded text-black font-bold">Raise</button>
                 </div>
             ) : (
                 <div className="text-sm text-gray-500 italic"> waiting for round... </div>

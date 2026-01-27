@@ -42,6 +42,7 @@ export interface Database {
           is_host: boolean
           joined_at: string
           hand: string[] | null
+          current_round_bet: number
         }
         Insert: {
           id?: string
@@ -54,6 +55,7 @@ export interface Database {
           is_host?: boolean
           joined_at?: string
           hand?: string[] | null // JSONB comes back as object usually, but we store string array
+          current_round_bet?: number
         }
         Update: {
           id?: string
@@ -66,6 +68,7 @@ export interface Database {
           is_host?: boolean
           joined_at?: string
           hand?: string[] | null
+          current_round_bet?: number
         }
       }
       game_states: {
@@ -81,6 +84,7 @@ export interface Database {
           round_stage: string
           last_action: string | null
           updated_at: string
+          current_turn_bet: number
         }
         Insert: {
           room_id: string
@@ -94,6 +98,7 @@ export interface Database {
           round_stage?: string
           last_action?: string | null
           updated_at?: string
+          current_turn_bet?: number
         }
         Update: {
           room_id?: string
@@ -107,6 +112,7 @@ export interface Database {
           round_stage?: string
           last_action?: string | null
           updated_at?: string
+          current_turn_bet?: number
         }
       }
     }
