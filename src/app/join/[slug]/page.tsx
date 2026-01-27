@@ -11,8 +11,13 @@ export default function JoinGame({ params }: { params: Promise<{ slug: string }>
   const router = useRouter();
 
   const [name, setName] = useState('');
-  const [gender, setGender] = useState<'male' | 'female'>('male');
+  const [avatarSeed, setAvatarSeed] = useState(Math.random().toString(36).substring(7));
   const [loading, setLoading] = useState(false);
+
+  // Rotate avatar
+  const randomizeAvatar = () => {
+      setAvatarSeed(Math.random().toString(36).substring(7));
+  };
 
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,7 +44,7 @@ export default function JoinGame({ params }: { params: Promise<{ slug: string }>
         .insert([{
           room_id: room.id,
           name: name.trim(),
-          avatar: gender, // Simplified for now, can be 'male' or 'female' or specific URL later
+          avatar: avatarSeed, 
           chips: 1000,
           status: 'active'
         }])
@@ -82,22 +87,17 @@ export default function JoinGame({ params }: { params: Promise<{ slug: string }>
           </div>
 
           <div>
-             <label className="block text-sm text-gray-400 mb-3">Select Avatar</label>
-             <div className="flex gap-4 justify-center">
-                <button
-                    type="button"
-                    onClick={() => setGender('male')}
-                    className={`p-4 rounded-xl border-2 transition-all ${gender === 'male' ? 'border-[var(--accent-gold)] bg-white/10' : 'border-transparent bg-white/5'}`}
-                >
-                    👨
-                </button>
-                <button
-                    type="button"
-                    onClick={() => setGender('female')}
-                    className={`p-4 rounded-xl border-2 transition-all ${gender === 'female' ? 'border-[var(--accent-gold)] bg-white/10' : 'border-transparent bg-white/5'}`}
-                >
-                    👩
-                </button>
+             <label className="block text-sm text-gray-400 mb-3">Your Avatar</label>
+             <div className="flex flex-col items-center gap-2">
+                 {/* eslint-disable-next-line @next/next/no-img-element */}
+                 <img 
+                    src={`https://api.dicebear.com/7.x/adventurer/svg?seed=${avatarSeed}`} 
+                    alt="avatar" 
+                    className="w-24 h-24 rounded-full bg-gray-700 border-4 border-[var(--accent-gold)]"
+                 />
+                 <button type="button" onClick={randomizeAvatar} className="text-sm text-[var(--accent-gold)] hover:underline">
+                     🔄 Randomize
+                 </button>
              </div>
           </div>
 

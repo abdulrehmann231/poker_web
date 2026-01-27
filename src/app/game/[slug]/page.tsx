@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { Database } from '@/types/supabase';
 import { PokerGame } from '@/lib/poker';
 import Card from '@/components/game/Card';
+import Avatar from '@/components/game/Avatar';
 import { soundManager } from '@/lib/sounds';
 
 type Player = Database['public']['Tables']['players']['Row'];
@@ -294,6 +295,56 @@ export default function GameRoom({ params }: { params: Promise<{ slug: string }>
           {/* TABLE VISUALS (Placeholder) */}
           {gameState && (
              <div className="w-full max-w-lg aspect-[3/4] bg-[#356e48] rounded-[10rem] border-[16px] border-[#254b32] shadow-2xl relative flex items-center justify-center">
+                 <div className="absolute inset-0 rounded-[9rem] border-4 border-[#4a8f5d] opacity-50 pointer-events-none"></div>
+
+                 {/* Opponents (Simple absolute positioning for max 6 players on this table shape) */}
+                 {players.filter(p => p.id !== playerId).map((p, i, arr) => {
+                     // Calculate position based on index length
+                     // Simple hardcoded positions for now or angle based.
+                     // Let's use simple flex/absolute logic or fixed classes based on array index for MVP stability.
+                     // Actually, distributing them in a circle is best.
+                     const angle = (270 + (i * (360 / (arr.length + 1)))) % 360; // Start from top? No, let's distribute evenly.
+                     // But simpler:
+                     // Top, TopRight, TopLeft, etc.
+                     // Let's just place them absolute based on percentage.
+                     // For MVP, just putting them in a grid around or standard Poker positions is hard with dynamic count.
+                     // Let's reuse standard "8-max" positions mapped to current opponent count.
+                     
+                     // Radial distribution:
+                     const totalOpponents = arr.length;
+                     const radius = 180; // px shift from center
+                     const radian = ((i + 0.5) / totalOpponents) * 2 * Math.PI - (Math.PI / 2); // Start top
+                     const x = Math.cos(radian) * radius; // Spread horizontally more?
+                     const y = Math.sin(radian) * radius * 0.8; // Oval shape
+
+                     return (
+                         <div 
+                            key={p.id}
+                            className="absolute flex flex-col items-center gap-1 transition-all duration-500"
+                            style={{ 
+                                transform: `translate(${x}px, ${y}px)` 
+                            }}
+                         >
+                            <Avatar seed={p.avatar} className={`border-2 ${gameState?.current_player_id === p.id ? 'border-[var(--accent-gold)] shadow-[0_0_15px_var(--accent-gold)]' : 'border-gray-500'}`} />
+                            <div className="bg-black/60 px-2 rounded flex flex-col items-center">
+                                <span className="text-white text-xs font-bold max-w-[80px] truncate">{p.name}</span>
+                                <span className="text-[var(--accent-gold)] text-xs">${p.chips}</span>
+                            </div>
+                            {/* Opponent Cards (Backs) */}
+                            {p.status === 'active' && <div className="flex -space-x-4 mt-1">
+                                <div className="w-6 h-9 bg-blue-800 rounded border border-white/20"></div>
+                                <div className="w-6 h-9 bg-blue-800 rounded border border-white/20"></div>
+                            </div>}
+                            {/* Bet Bubble */}
+                            {(p.current_round_bet || 0) > 0 && (
+                                <div className="absolute -top-4 rounded-full bg-black/80 text-[var(--accent-gold)] text-xs px-2 py-0.5 border border-[var(--accent-gold)]">
+                                    ${p.current_round_bet}
+                                </div>
+                            )}
+                         </div>
+                     );
+                 })}
+                 
                  <div className="absolute inset-0 rounded-[9rem] border-4 border-[#4a8f5d] opacity-50 pointer-events-none"></div>
                  
                  {/* Community Cards */}
