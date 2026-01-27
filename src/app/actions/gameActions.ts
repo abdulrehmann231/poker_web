@@ -6,10 +6,14 @@ import { Database } from '@/types/supabase';
 import { PokerGame } from '@/lib/poker';
 
 // Initialize Supabase Client for Server Side
-const supabase = createClient<Database>(
+const supabase = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 );
+
+type GameState = Database['public']['Tables']['game_states']['Row'];
+type Player = Database['public']['Tables']['players']['Row'];
+
 
 /**
  * Handle player actions (Fold, Check, Call, Raise)
@@ -24,17 +28,19 @@ export async function submitPlayerAction(
 
     // 1. Fetch Current State (Locking logic ideally needed, but for now we rely on Supabase atomicity where possible, or optimistically)
     // Fetch Game State
-    const { data: gameState, error: stateError } = await supabase.from('game_states').select('*').eq('room_id', roomId).single();
-    if (stateError || !gameState) throw new Error("Game state not found");
+    const { data: gameStateData, error: stateError } = await supabase.from('game_states').select('*').eq('room_id', roomId).single();
+    if (stateError || !gameStateData) throw new Error("Game state not found");
+    const gameState = gameStateData as GameState;
 
     // Fetch players to determine order and next turn
-    const { data: players, error: playersError } = await supabase
+    const { data: playersData, error: playersError } = await supabase
         .from('players')
         .select('*')
         .eq('room_id', roomId)
         .order('joined_at', { ascending: true }); // Must maintain consistent order
     
-    if (playersError || !players) throw new Error("Players not found");
+    if (playersError || !playersData) throw new Error("Players not found");
+    const players = playersData as Player[];
 
     // VALIDATION
     if (gameState.current_player_id !== playerId) {
