@@ -13,3 +13,38 @@ You can learn more, including how to opt-out if you'd not like to participate in
 https://nextjs.org/telemetry
 
 ✓ Ready in 594ms
+⨯ Error: supabaseUrl is required.
+    at module evaluation (src/lib/supabaseClient.ts:6:37)
+    at module evaluation (src/app/page.tsx:5:1)
+  4 | const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  5 |
+> 6 | export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+    |                                     ^
+  7 | {
+  digest: '2155130803'
+}
+ GET / 500 in 2.9s (compile: 2.3s, render: 591ms)
+⨯ Error: supabaseUrl is required.
+    at module evaluation (src/lib/supabaseClient.ts:6:37)
+    at module evaluation (src/app/page.tsx:5:1)
+  4 | const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  5 |
+> 6 | export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+    |                                     ^
+  7 | {
+  digest: '2155130803'
+}
+ GET / 500 in 551ms (compile: 7ms, render: 544ms)
+⚠ Cross origin request detected from 3000-28c9b3a0-585a-4c44-997b-5d9abd11efb3.daytonaproxy01.net to /_next/* resource. In a future major version of Next.js, you will need to explicitly configure "allowedDevOrigins" in next.config to allow this.
+Read more: https://nextjs.org/docs/app/api-reference/config/next-config-js/allowedDevOrigins
+⨯ Error: supabaseUrl is required.
+    at module evaluation (src/lib/supabaseClient.ts:6:37)
+    at module evaluation (src/app/page.tsx:5:1)
+  4 | const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  5 |
+> 6 | export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+    |                                     ^
+  7 | {
+  digest: '2155130803'
+}
+ GET / 500 in 562ms (compile: 6ms, render: 556ms)
